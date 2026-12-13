@@ -670,13 +670,19 @@ class AxViewBackdropBlur @JvmOverloads constructor(
         val nodeHeight = view.height + outset * 2
         sourceBlurNode.setPosition(-outset, -outset, view.width + outset, view.height + outset)
         val recordingCanvas = sourceBlurNode.beginRecording(nodeWidth, nodeHeight)
-        val save = recordingCanvas.save()
-        recordingCanvas.translate(outset.toFloat(), outset.toFloat())
-        updateTransformToView(source)
-        recordingCanvas.concat(transformMatrix)
-        val recorded = drawSource(recordingCanvas, source)
-        recordingCanvas.restoreToCount(save)
-        sourceBlurNode.endRecording()
+        val recorded = try {
+            val save = recordingCanvas.save()
+            try {
+                recordingCanvas.translate(outset.toFloat(), outset.toFloat())
+                updateTransformToView(source)
+                recordingCanvas.concat(transformMatrix)
+                drawSource(recordingCanvas, source)
+            } finally {
+                recordingCanvas.restoreToCount(save)
+            }
+        } finally {
+            sourceBlurNode.endRecording()
+        }
         recordedSourceState = nextRecord
         sourceBlurDirty = !recorded
         sourceBlurRecorded = recorded
@@ -696,8 +702,11 @@ class AxViewBackdropBlur @JvmOverloads constructor(
         clearSourceContentViews()
         sourceBlurNode.setPosition(0, 0, source.width, source.height)
         val recordingCanvas = sourceBlurNode.beginRecording(source.width, source.height)
-        val recorded = drawSource(recordingCanvas, source)
-        sourceBlurNode.endRecording()
+        val recorded = try {
+            drawSource(recordingCanvas, source)
+        } finally {
+            sourceBlurNode.endRecording()
+        }
         recordedSourceState = nextRecord
         sourceBlurDirty = !recorded
         sourceBlurRecorded = recorded
@@ -1061,6 +1070,7 @@ class AxViewBackdropBlur @JvmOverloads constructor(
         }
         if (trackedStates.isEmpty()) {
             removePreDrawObserver()
+            removeDrawObserver()
         }
         return changed
     }
