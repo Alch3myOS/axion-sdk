@@ -386,7 +386,10 @@ public class AxPlatformClient {
     private <T> T query(String method, RemoteQuery<T> action, T fallback) {
         try {
             IAxPlatformService service = getService();
-            if (service != null) return action.run(service);
+            if (service != null) {
+                T result = action.run(service);
+                return result != null ? result : fallback;
+            }
         } catch (RemoteException e) {
             Log.e(TAG, method, e);
         }
@@ -436,7 +439,7 @@ public class AxPlatformClient {
     }
 
     public void addListener(Listener listener) {
-        if (mListeners.containsKey(listener)) return;
+        if (listener == null || mListeners.containsKey(listener)) return;
         IAxPlatformCallback callback = new IAxPlatformCallback.Stub() {
             @Override
             public void onStateChanged(String key, Bundle state) {
@@ -444,15 +447,19 @@ public class AxPlatformClient {
             }
         };
         mListeners.put(listener, callback);
-        registerCallback(callback);
+        call("registerCallback", s -> s.registerCallback(callback));
     }
 
     public void removeListener(Listener listener) {
+        if (listener == null) return;
         IAxPlatformCallback callback = mListeners.remove(listener);
-        if (callback != null) unregisterCallback(callback);
+        if (callback != null) {
+            call("unregisterCallback", s -> s.unregisterCallback(callback));
+        }
     }
 
     private void dispatchToListener(Listener listener, String key, Bundle state) {
+        if (key == null || state == null) return;
         listener.onStateChanged(key, state);
         switch (key) {
             case KEY_CONFIG:
